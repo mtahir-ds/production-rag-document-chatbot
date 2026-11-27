@@ -555,11 +555,21 @@ def evaluate_config(
             agreed += int(human_ok == judge_ok)
         judge_agreement = round(agreed / len(judge_rows), 4)
 
+    generation_model = (
+        settings.groq_model
+        if settings.llm_provider == "groq"
+        else settings.gemini_llm_model
+    )
+
     summary = {
         "config": label,
         "chunk_size_tokens": size,
         "chunk_overlap_tokens": overlap,
         "top_k": top_k,
+        "generation": {
+            "provider": settings.llm_provider,
+            "model": generation_model,
+        },
         "documents": document_count,
         "total_chunks": len(corpus),
         "total_questions": len(questions),
@@ -679,10 +689,42 @@ def write_eval_md(data: dict) -> None:
     def fmt(value: float | None) -> str:
         return "—" if value is None else f"{value:.4f}"
 
+    generation = primary.get("generation") or {}
+    max_latency: dict[str, float] = {}
+    for cfg_label, cfg in data["configs"].items():
+        values = [
+            record.get("latency_ms", 0.0)
+            for record in cfg["results"]
+            if record["type"] == "answerable"
+        ]
+        max_latency[cfg_label] = max(values) if values else 0.0
+    requested = data.get("requested_configs") or []
+    partial_note: list[str] = []
+    if data.get("complete") is False:
+        done = [cfg["summary"]["config"] for cfg in data["configs"].values()]
+        missing = [
+            f"{spec['chunk_size']}/{spec['chunk_overlap']}"
+            for spec in requested
+            if not any(
+                cfg["summary"]["chunk_size_tokens"] == spec["chunk_size"]
+                and cfg["summary"]["chunk_overlap_tokens"] == spec["chunk_overlap"]
+                for cfg in data["configs"].values()
+            )
+        ]
+        partial_note = [
+            "",
+            f"> **Status: partial run.** Completed configuration(s): "
+            f"{', '.join(done)}. Not completed: {', '.join(missing) or 'unknown'}.",
+            "> The numbers below are real measurements for the completed",
+            "> configuration(s) only. Finish the remaining configuration with",
+            "> `python evals/run_eval.py --resume` after the provider quota resets.",
+        ]
+
     lines = [
         "# EVAL.md — RAG Pipeline Evaluation Report",
         "",
         f"> Generated: {data['generated_at']}",
+        *partial_note,
         "",
         "This report is generated automatically by `python evals/run_eval.py`.",
         "Every number below comes from a real run of the FastAPI application against",
@@ -690,10 +732,13 @@ def write_eval_md(data: dict) -> None:
         f"{data['dataset']['unanswerable_count']} unanswerable questions) over the five",
         "`sample_docs/` documents. No metric is hand-written.",
         "",
+        f"Generation provider for this run: **{generation.get('provider', 'unknown')}** "
+        f"(`{generation.get('model', 'unknown')}`), top-K = {primary['top_k']}.",
+        "",
         "## How the evaluation works",
         "",
         "1. The harness starts the real application in-process with `TestClient`",
-        "   (real Gemini embeddings, real Qdrant, real Groq generation).",
+        "   (real Gemini embeddings, real Qdrant, real LLM generation).",
         "2. It uploads all five sample documents through `POST /api/documents/upload`",
         "   into an isolated evaluation collection, so your working data is untouched.",
         "3. It sends every golden question to `POST /api/chat/ask`.",
@@ -736,15 +781,36 @@ def write_eval_md(data: dict) -> None:
         f"| Answered Rate | " + " | ".join(fmt(s["answer"]["answered_rate"]) for s in summaries) + " |",
         f"| Abstention Accuracy | " + " | ".join(fmt(s["answer"]["abstention_accuracy"]) for s in summaries) + " |",
         f"| Mean latency (ms) | " + " | ".join(f"{s['latency_ms']['mean']:.0f}" for s in summaries) + " |",
+        f"| Median latency (ms) | " + " | ".join(f"{s['latency_ms']['p50']:.0f}" for s in summaries) + " |",
         f"| P95 latency (ms) | " + " | ".join(f"{s['latency_ms']['p95']:.0f}" for s in summaries) + " |",
+        f"| Max latency (ms) | " + " | ".join(f"{max_latency.get(s['config'], 0.0):.0f}" for s in summaries) + " |",
         "",
     ]
 
+    stalls = [
+        (label, value) for label, value in max_latency.items() if value >= 300_000
+    ]
+    if stalls:
+        detail = "; ".join(
+            f"Config {label} recorded one request of {value / 1000:,.0f} s" for label, value in stalls
+        )
+        lines += [
+            f"> **Stalled request.** {detail}. The client retried after a backoff and",
+            "> the request stalled (network drop or machine suspend). The sample is kept",
+            "> in the averages rather than deleted, so the mean is inflated; the median is",
+            "> the more representative latency figure.",
+            "",
+        ]
+
     if comparison:
+        by_label = {s["config"]: s for s in summaries}
+        base = by_label.get(comparison["baseline"], summaries[0])
+        candidate = by_label.get(comparison["candidate"], summaries[-1])
         lines += [
             "## Chunking configuration comparison",
             "",
-            f"Config A = `{comparison['baseline']}` vs Config B = `{comparison['candidate']}`.",
+            f"Config A = `{base['chunk_size_tokens']}/{base['chunk_overlap_tokens']}` vs "
+            f"Config B = `{candidate['chunk_size_tokens']}/{candidate['chunk_overlap_tokens']}`.",
             "",
             "| Metric | A | B | Δ (B − A) |",
             "|--------|---|---|-----------|",
@@ -885,11 +951,13 @@ def write_eval_md(data: dict) -> None:
         "4. **No OCR.** Scanned/image-only PDFs are rejected with `400`; OCR is a",
         "   documented limitation, not a hidden failure.",
         "5. **Single run.** One run per configuration; no confidence intervals.",
-        "6. **Judge sample is not stratified.** The LLM judge scores the first ten",
+        "6. **Judge sample is not stratified.** The LLM judge scores a prefix of the",
         "   answered questions, which over-represents the first documents in the run.",
         "7. **Latency is environment-dependent.** Calls go to Qdrant Cloud and Groq over",
-        "   the public internet; observed retrieval latency varied from ~1 s to ~35 s",
-        "   during development, so treat the latency columns as indicative only.",
+        "   the public internet; observed retrieval latency varied from ~1 s to ~40 s",
+        "   during development. A request affected by a client-side stall is kept and",
+        "   flagged above instead of being silently deleted, so treat latency columns as",
+        "   indicative only.",
         "",
         "## Reproduce",
         "",
@@ -953,6 +1021,11 @@ def main() -> None:
         help="Keep the evaluation Qdrant collections after the run",
     )
     parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Reuse chunking configurations already present in evals/eval_results.json",
+    )
+    parser.add_argument(
         "--report-only",
         action="store_true",
         help="Rewrite EVAL.md from evals/eval_results.json without calling any API",
@@ -985,36 +1058,101 @@ def main() -> None:
     print(f"RAG evaluation: {len(questions)} questions, {len(config_specs)} config(s)")
 
     started = datetime.now(timezone.utc)
-    config_results: dict[str, dict] = {}
-    for label, size, overlap in config_specs:
-        config_results[label] = evaluate_config(
-            label,
-            size,
-            overlap,
-            questions,
-            top_k=args.top_k,
-            use_judge=not args.no_judge,
-            judge_sample=args.judge_sample,
+    requested = [
+        {"label": label, "chunk_size": size, "chunk_overlap": overlap}
+        for label, size, overlap in config_specs
+    ]
+
+    def build_payload(configs: dict[str, dict]) -> dict:
+        return {
+            "generated_at": started.isoformat(),
+            "dataset": {
+                "path": str(DATASET_PATH.relative_to(ROOT)),
+                "total_questions": len(dataset["questions"]),
+                "answerable_count": sum(1 for q in dataset["questions"] if q["type"] == "answerable"),
+                "unanswerable_count": sum(1 for q in dataset["questions"] if q["type"] == "unanswerable"),
+            },
+            "requested_configs": requested,
+            "configs": configs,
+            "comparison": compare(configs),
+            "complete": len(configs) == len(config_specs),
+        }
+
+    def checkpoint(configs: dict[str, dict]) -> None:
+        """Persist completed work so an upstream outage never loses a config."""
+        RESULTS_PATH.write_text(
+            json.dumps(build_payload(configs), indent=2, ensure_ascii=False),
+            encoding="utf-8",
         )
 
-    data = {
-        "generated_at": started.isoformat(),
-        "dataset": {
-            "path": str(DATASET_PATH.relative_to(ROOT)),
-            "total_questions": len(dataset["questions"]),
-            "answerable_count": sum(1 for q in dataset["questions"] if q["type"] == "answerable"),
-            "unanswerable_count": sum(1 for q in dataset["questions"] if q["type"] == "unanswerable"),
-        },
-        "configs": config_results,
-        "comparison": compare(config_results),
-    }
+    # Resume support: reuse any configuration whose chunk parameters already
+    # have a completed result, so a run interrupted by provider quota can be
+    # finished without paying for the same questions twice.
+    previous: dict[str, dict] = {}
+    if args.resume and RESULTS_PATH.exists():
+        stored = json.loads(RESULTS_PATH.read_text(encoding="utf-8"))
+        previous = stored.get("configs", {})
+        if previous:
+            print(f"  resume: reusing {len(previous)} completed config(s)")
 
-    RESULTS_PATH.write_text(
-        json.dumps(data, indent=2, ensure_ascii=False),
-        encoding="utf-8",
-    )
+    config_results: dict[str, dict] = {}
+    for label, size, overlap in config_specs:
+        reused = next(
+            (
+                cfg
+                for cfg in previous.values()
+                if cfg["summary"]["chunk_size_tokens"] == size
+                and cfg["summary"]["chunk_overlap_tokens"] == overlap
+                and cfg["summary"].get("total_questions") == len(questions)
+            ),
+            None,
+        )
+        if reused is not None:
+            # Keep the label consistent with the current run's ordering.
+            reused = {
+                "summary": {**reused["summary"], "config": label},
+                "results": reused["results"],
+            }
+            config_results[label] = reused
+            print(
+                f"  config {size}/{overlap} already complete "
+                f"({reused['summary'].get('timestamp')}) -> reused"
+            )
+            continue
+
+        try:
+            config_results[label] = evaluate_config(
+                label,
+                size,
+                overlap,
+                questions,
+                top_k=args.top_k,
+                use_judge=not args.no_judge,
+                judge_sample=args.judge_sample,
+            )
+        except Exception:
+            # Keep every completed config on disk before surfacing the failure.
+            if config_results:
+                checkpoint(config_results)
+                print(
+                    f"Partial results written -> {RESULTS_PATH} "
+                    f"({len(config_results)} config(s) completed)"
+                )
+            raise
+        checkpoint(config_results)
+        print(f"Checkpoint written -> {RESULTS_PATH}")
+
+    data = build_payload(config_results)
+    checkpoint(config_results)
     print(f"Results written -> {RESULTS_PATH}")
     write_eval_md(data)
+
+    if not data["complete"]:
+        missing = len(config_specs) - len(config_results)
+        print(
+            f"! Report covers {len(config_results)} of {len(config_specs)} configs "
+            f"({missing} missing). Re-run with --resume to finish."
+        )
 
 
 if __name__ == "__main__":
