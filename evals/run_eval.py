@@ -815,6 +815,22 @@ def write_eval_md(data: dict) -> None:
 
     lines += [
         "",
+        "## Unanswerable questions (Config A)",
+        "",
+        "| ID | Question | Abstained | Answer (short) |",
+        "|----|----------|-----------|----------------|",
+    ]
+    for record in data["configs"][primary["config"]]["results"]:
+        if record["type"] != "unanswerable":
+            continue
+        answer = (record.get("answer") or "").replace("|", "/")[:110]
+        lines.append(
+            f"| {record['id']} | {record['question']} "
+            f"| {'✅' if record.get('abstain_correct') else '❌'} | {answer} |"
+        )
+
+    lines += [
+        "",
         "## Failure analysis",
         "",
     ]
