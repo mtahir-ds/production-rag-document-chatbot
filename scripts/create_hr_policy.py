@@ -45,6 +45,24 @@ story = [
     Paragraph("• Gifts exceeding PKR 5,000 in value must be reported to the Ethics Committee.", body),
     Paragraph("• Social media policy: employees must not share client data or unreleased product information.", body),
     Paragraph("• Disciplinary process: Verbal Warning → Written Warning → Final Warning → Termination.", body),
+    Spacer(1, 12),
+
+    Paragraph("Section 5 - Leave Application &amp; Attendance", h1),
+    Paragraph("• <b>Planning leave:</b> All planned annual leave must be requested through the HR portal at least 7 calendar days before the first day of absence. The line manager must approve or decline the request within 2 working days, and HR then confirms the remaining balance.", body),
+    Paragraph("• <b>Reporting sick leave:</b> Employees must inform their line manager by 10:00 AM on the first day of sickness. A medical certificate is required for absences longer than 3 consecutive days, and the original certificate must reach HR within 5 working days of returning.", body),
+    Paragraph("• <b>Carry-forward:</b> A maximum of 5 unused annual leave days may be carried into the following calendar year. Carried days must be consumed by 31 March, after which they expire without payment.", body),
+    Paragraph("• <b>Unpaid leave:</b> Leave without pay requires written approval from both the department head and the HR Director. Unpaid leave may not exceed 6 months in any rolling 12-month period.", body),
+    Paragraph("• <b>Attendance tracking:</b> Office attendance is recorded through the building access system. Employees working remotely must mark their attendance in the HR portal before 09:30 PKT on each working day.", body),
+    Paragraph("• <b>Overtime:</b> Overtime must be pre-approved by the line manager. Approved overtime on weekdays is compensated at 1.5x the hourly rate, and on public holidays at 2x the hourly rate. Overtime is paid in the following payroll cycle or banked as time off.", body),
+    Paragraph("• <b>Bereavement leave:</b> Up to 3 paid days are granted for the loss of an immediate family member. Additional unpaid days may be approved by HR on a case-by-case basis.", body),
+    Spacer(1, 12),
+
+    Paragraph("Section 6 - Probation, Notice &amp; Exit Process", h1),
+    Paragraph("• <b>Probation period:</b> The standard probation period is 3 months. It may be extended once, by up to 3 months, with written notice given before the original end date. A confirmation letter is issued after a successful probation review.", body),
+    Paragraph("• <b>Resignation notice:</b> Individual contributors must give 30 days written notice; managers and above must give 60 days. The company may choose to pay salary in lieu of the notice period.", body),
+    Paragraph("• <b>Exit clearance:</b> Leaving employees must complete clearance with IT (laptop, badge, tokens), Finance (advances, corporate card), HR (records, benefits) and their line manager. Clearance must be completed within 3 working days of the last working day.", body),
+    Paragraph("• <b>Final settlement:</b> Salary, reimbursements and encashed leave are processed within 45 days of the last working day, subject to completed clearance. Unused annual leave is paid at basic salary rate.", body),
+    Paragraph("• <b>Exit interview:</b> An exit interview with HR is mandatory. Feedback is aggregated anonymously and reviewed quarterly by the leadership team. Experience letters are issued only after clearance is complete.", body),
 ]
 
 doc = SimpleDocTemplate(OUT_PATH, pagesize=A4)
