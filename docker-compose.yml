@@ -11,7 +11,7 @@ services:
       - GROQ_MODEL=${GROQ_MODEL:-openai/gpt-oss-120b}
       # Gemini (embeddings always; generation only when LLM_PROVIDER=gemini)
       - GEMINI_API_KEY=${GEMINI_API_KEY}
-      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-2.0-flash}
+      - GEMINI_LLM_MODEL=${GEMINI_LLM_MODEL:-gemini-3.8-flash}
       - GEMINI_EMBEDDING_MODEL=${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
       # Qdrant — use 'local' mode (backed by named volume) or set 'cloud'
       - QDRANT_MODE=${QDRANT_MODE:-local}

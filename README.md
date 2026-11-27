@@ -98,7 +98,7 @@ Services:
 | `GROQ_API_KEY` | *(required when provider=groq)* | Groq API key for generation |
 | `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq chat model for generation |
 | `GEMINI_API_KEY` | *(required)* | Google Gemini API key (embeddings) |
-| `GEMINI_LLM_MODEL` | `gemini-2.0-flash` | Gemini model when `LLM_PROVIDER=gemini` |
+| `GEMINI_LLM_MODEL` | `gemini-3.8-flash` | Gemini model when `LLM_PROVIDER=gemini` (model availability depends on your API key) |
 | `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding model |
 | `QDRANT_MODE` | `local` | `local` or `cloud` |
 | `QDRANT_PATH` | `./qdrant_storage` | Local Qdrant storage path |
@@ -152,8 +152,23 @@ python evals/run_eval.py
 
 The harness starts the real application in-process, ingests all five `sample_docs/`
 documents into an isolated Qdrant collection, runs all 36 golden questions for both
-chunking configurations (500/80 and 800/100), and writes the report. Use
-`--limit 4 --no-judge` for a fast smoke run.
+chunking configurations (500/80 and 800/100), and writes the report.
+
+```bash
+python evals/run_eval.py --limit 4 --no-judge   # fast smoke run
+python evals/run_eval.py --resume              # finish an interrupted run
+GROQ_MODEL=openai/gpt-oss-20b python evals/run_eval.py   # PowerShell: set $env:GROQ_MODEL first
+```
+
+Each completed configuration is checkpointed to `evals/eval_results.json`, so a
+provider outage or free-tier daily token cap does not discard finished work;
+`--resume` reuses the completed configurations and runs only the missing ones.
+The report records the generation provider and model that produced the answers.
+
+The committed `EVAL.md` was generated with `GROQ_MODEL=openai/gpt-oss-20b`: the
+free-tier daily token budget for the default `openai/gpt-oss-120b` ran out
+during the two-configuration run. The harness records the model in the report,
+so these numbers are not presented as 120b results.
 
 See [EVAL.md](EVAL.md) for the latest evaluation results.
 

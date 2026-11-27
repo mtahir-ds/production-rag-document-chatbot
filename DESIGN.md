@@ -148,10 +148,14 @@ The report must be reproducible without spending money or depending on a judge m
 RAGAS-style LLM judging is expensive, non-deterministic and needs per-question labels for context precision. It is included only as an **optional cross-check** (`--no-judge` disables it): ten answered questions are scored by Groq for faithfulness/correctness, and the report exposes both numbers plus the agreement rate. Where proxy and judge disagree, the per-question table makes the disagreement visible instead of hiding it.
 
 ### Why two chunking configurations?
-`500/80` is the runtime default; `800/100` is evaluated as the comparison arm. Both runs use isolated SQLite databases, upload directories and Qdrant collections (`rag_eval_*`), so measurements never contaminate the working dataset. The harness also uploads all five sample documents itself, which removes the earlier failure mode where the evaluation ran against a single-document collection.
+`500/80` is the runtime default; `800/100` is evaluated as the comparison arm. Both runs use isolated SQLite databases, upload directories and Qdrant collections (`rag_eval_*`), so measurements never contaminate the working dataset. The harness also uploads all five sample documents itself, which removes the earlier failure mode where the evaluation ran against a single-document collection. Each completed configuration is checkpointed to `evals/eval_results.json` and can be reused with `--resume`; the report records the generation provider and model that actually produced the answers.
 
 ### Known limitations
 Small corpus, single run per configuration, token-overlap proxies, and no per-chunk human relevance labels. These are stated in `EVAL.md` next to the numbers rather than omitted.
+
+One provider limitation is worth recording: Google retired `gemini-2.0-flash`, and its successor `gemini-3.8-flash` returned `503` (provider over capacity) every time it was called during this project's verification window. The Gemini generation fallback is therefore implemented and unit-reviewed but **not verified end-to-end**; Groq is the verified path. The model name is configurable (`GEMINI_LLM_MODEL`), so a key with access to an available model can exercise it without code changes.
+
+The committed evaluation was generated with `openai/gpt-oss-20b` because the free-tier daily token budget for the default `openai/gpt-oss-120b` was exhausted mid-run. The harness records the generation model in `EVAL.md`; the report is not presented as a 120b measurement.
 
 ---
 
