@@ -163,13 +163,45 @@ wrong: only one document had been ingested and every generation call had failed.
 
 ---
 
+### M9 — Completed Evaluation Run and Provider-Quota Handling (OpenCode)
+
+**Context:** the first full 36-question run completed configuration A and then
+aborted during configuration B when the Groq free-tier daily token budget for
+`openai/gpt-oss-120b` was exhausted (`429`, TPD 200,000). Because results were
+only written at the very end, the completed configuration was discarded.
+
+**What was AI-assisted:**
+- Per-configuration checkpointing of `evals/eval_results.json`, so a completed
+  chunking configuration survives an upstream outage, plus `--resume` to reuse
+  completed configurations and run only the missing ones
+- Recording the generation provider/model in the results and in `EVAL.md`, so the
+  report cannot silently conflate measurements from different models
+- Latency reporting extended with median and maximum, and explicit flagging of a
+  stalled request (one configuration-B request took ~2,154 s because of a client
+  retry and a machine/network stall) instead of deleting the sample
+- Notebook fix: the Jupyter kernel started in `notebooks/`, so `Settings` did not
+  load the repo-root `.env` and every upload failed with `503`; the notebook now
+  changes to the repo root before loading configuration
+- Repointing `GEMINI_LLM_MODEL` from the retired `gemini-2.0-flash` to
+  `gemini-3.8-flash`, with the provider's `503` during verification recorded as
+  an untested fallback rather than claimed as working
+
+**What was human-directed:**
+- Preference for publishing a complete, honestly labelled run over waiting for
+  the default model's daily quota to reset
+- Requirement that the report name the model actually used (`openai/gpt-oss-20b`)
+  rather than implying it was the default `openai/gpt-oss-120b`
+- Requirement that the stalled latency sample be kept and explained, not removed
+
+---
+
 ## AI Tools Used
 
 | Tool | Version / Model | Use |
 |------|----------------|-----|
 | Antigravity (Google DeepMind) | Claude Sonnet (Thinking) | Primary development agent — code generation, testing, documentation |
 | Claude AI (Anthropic) | Claude 3.5 Sonnet | Corpus document generation and golden dataset creation (M4 only) |
-| OpenCode | DeepSeek V4.1 Flash (free) | M8: Groq provider migration, evaluation harness rewrite, corpus expansion, documentation sync |
+| OpenCode | DeepSeek V4.1 Flash (free) | M8–M9: Groq provider migration, evaluation harness rewrite, corpus expansion, completed evaluation run, documentation sync |
 
 ---
 
