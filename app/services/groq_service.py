@@ -19,9 +19,10 @@ from app.services.exceptions import ExternalServiceError
 
 logger = logging.getLogger(__name__)
 
-# Approximate Groq USD per 1M tokens (llama-3.3-70b-versatile, Nov 2024).
-_PROMPT_COST_PER_1M = 0.59
-_COMPLETION_COST_PER_1M = 0.79
+# Approximate Groq USD per 1M tokens for openai/gpt-oss-120b (published list
+# price). Used only for the rough cost tracker in the observability dashboard.
+_PROMPT_COST_PER_1M = 0.15
+_COMPLETION_COST_PER_1M = 0.75
 
 _SYSTEM_PROMPT = """You are a precise, strictly grounded document question-answering assistant.
 
@@ -71,7 +72,7 @@ def _build_prompt(question: str, chunks: list[RetrievedChunk]) -> str:
 
 
 class GroqGenerationService:
-    """Calls Groq (llama-3.3-70b-versatile) with strict grounding and JSON output."""
+    """Calls Groq (openai/gpt-oss-120b) with strict grounding and JSON output."""
 
     def __init__(self, settings: Settings) -> None:
         self.model = settings.groq_model
