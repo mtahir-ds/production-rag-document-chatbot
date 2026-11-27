@@ -182,8 +182,8 @@ def build_eval_settings(size: int, overlap: int) -> Settings:
     )
 
 
-def ingest_corpus(client: TestClient, app) -> list[dict]:
-    """Upload every sample document through the API and return the chunk corpus."""
+def ingest_corpus(client: TestClient, app) -> tuple[list[dict], int]:
+    """Upload every sample document through the API; return (chunk corpus, doc count)."""
     vector_store = app.state.vector_store
     collection = app.state.settings.qdrant_collection
 
@@ -236,7 +236,7 @@ def ingest_corpus(client: TestClient, app) -> list[dict]:
         f"  ingested {len(uploaded)} documents -> {len(corpus)} chunks "
         f"in collection '{collection}'"
     )
-    return corpus
+    return corpus, len(uploaded)
 
 
 RETRYABLE_STATUS = {429, 502, 503, 504}
@@ -412,7 +412,7 @@ def evaluate_config(
     results: list[dict] = []
 
     with TestClient(app) as client:
-        corpus = ingest_corpus(client, app)
+        corpus, document_count = ingest_corpus(client, app)
         judge = LLMJudge(settings) if use_judge else LLMJudge(Settings(groq_api_key=""))
         judged_count = 0
 
@@ -560,7 +560,7 @@ def evaluate_config(
         "chunk_size_tokens": size,
         "chunk_overlap_tokens": overlap,
         "top_k": top_k,
-        "documents": 5,
+        "documents": document_count,
         "total_chunks": len(corpus),
         "total_questions": len(questions),
         "answerable_count": len(answerable),
