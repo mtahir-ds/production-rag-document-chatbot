@@ -39,7 +39,7 @@ class Settings(BaseSettings):
 
     # --- Groq API ---
     groq_api_key: str = Field(default="")
-    groq_model: str = Field(default="llama-3.3-70b-versatile")
+    groq_model: str = Field(default="openai/gpt-oss-120b")
 
     # --- Qdrant Vector Database ---
     qdrant_mode: Literal["local", "cloud"] = Field(default="local")

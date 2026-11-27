@@ -111,8 +111,8 @@ class GroqGenerationService:
             raise _TransientError(f"JSON parse error: {exc}") from exc
         except Exception as exc:
             msg = str(exc)
-            # Non-retryable: bad key / permission
-            if any(code in msg for code in ("401", "403", "invalid_api_key", "authentication")):
+            # Non-retryable: bad key, permission, or model not found
+            if any(code in msg for code in ("401", "403", "invalid_api_key", "authentication", "404", "model_not_found")):
                 raise ExternalServiceError("Groq LLM", msg) from exc
             raise _TransientError(msg) from exc
 
