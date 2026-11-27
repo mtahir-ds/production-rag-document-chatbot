@@ -26,7 +26,7 @@ SQLite runs in WAL mode (`PRAGMA journal_mode=WAL`) so concurrent readers (healt
 
 ### Multi-format text extraction
 Each format has its own extractor:
-- **PDF** — PyMuPDF (`fitz`) extracts per-page text; falls back to Tesseract OCR if the page has no selectable text (scanned PDFs, images).
+- **PDF** — PyMuPDF (`fitz`) extracts per-page text. Image-only/scanned PDFs have no text layer, so they are rejected with an explicit `400` instead of producing empty vectors. OCR is deliberately out of scope (see Limitations).
 - **DOCX** — `python-docx` preserves paragraph structure.
 - **PPTX** — `python-pptx` extracts slide text in reading order.
 - **TXT / MD** — direct UTF-8 read with Latin-1 fallback.
@@ -60,13 +60,17 @@ The threshold is deliberately low (0.35 on cosine similarity) to avoid false neg
 ## 4. Generation & Grounding
 
 ### Why strict document-only grounding?
-The system prompt instructs Gemini to answer **only** from the provided context chunks. If the model cannot find support in the retrieved text, it must respond with a structured `CANNOT_ANSWER` signal. This prevents the LLM from mixing parametric knowledge (what it learned during training) with document-grounded facts.
+The system prompt instructs the model to answer **only** from the provided context chunks. If the model cannot find support in the retrieved text, it must respond with a structured `answered=false` signal. This prevents the LLM from mixing parametric knowledge (what it learned during training) with document-grounded facts.
 
 ### Citation verification (output guardrail)
 After generation, `sanitize_and_verify_output()` cross-references every `[[chunk_id]]` citation in the raw answer against the actually-retrieved chunk IDs. Citations to chunks that were never retrieved (hallucinated references) are stripped. This is a lightweight, deterministic check that runs in <1 ms.
 
-### Why `gemini-2.5-flash` (not Pro)?
-Flash is 3–5× cheaper per token and has lower latency for the query lengths used here (typically <4096 tokens per prompt). The RAG pattern — where context is explicitly injected — reduces the advantage of a larger model's parametric recall, making Flash the right cost/quality trade-off for this workload.
+### Why `openai/gpt-oss-120b` on Groq (default) instead of Gemini Flash?
+The generation layer is an interface (`generate_answer(question, chunks) -> GenerationResult`) with two interchangeable implementations: `GroqGenerationService` and `GeminiGenerationService`, selected by `LLM_PROVIDER`. Groq is the default because it offers a generous free tier, very low time-to-first-token, and OpenAI-compatible JSON mode, which the strict-grounding contract relies on (`answered`, `answer`, `cited_chunk_ids`).
+
+Gemini remains the embedding provider (`gemini-embedding-001`) in both configurations, so switching the generation provider does not invalidate stored vectors. The Gemini generation path was kept as a fallback rather than deleted, which is why `design` documents both.
+
+**Trade-off:** Groq free-tier rate limits and occasional `503`/timeout responses are handled with bounded retries and surfaced as a clean `503` rather than a partial answer.
 
 ---
 
@@ -108,11 +112,11 @@ Every API request (including errors) is recorded in the `request_metrics` SQLite
 P50 and P95 are computed in Python by sorting all latency values — no SQL window functions needed. For typical production traffic volumes (<10K rows), this is fast enough without an additional time-series database.
 
 ### Cost estimation
-Cost is estimated at ingestion time using published Gemini API rates:
-- `gemini-embedding-001`: ~$0.00002 / 1K characters
-- `gemini-2.5-flash`: input $0.075 / 1M tokens, output $0.30 / 1M tokens
+Cost is estimated per request using approximate published list prices:
+- `gemini-embedding-001`: ~$0.00002 / 1K characters (embedding cost is not stored per request)
+- `openai/gpt-oss-120b` on Groq: input $0.15 / 1M tokens, output $0.75 / 1M tokens
 
-These values are hardcoded constants in `generation.py` and serve as a rough budget tracker, not an exact billing record.
+These values are constants in `app/services/groq_service.py` (and `app/generation.py` for the Gemini fallback) and serve as a rough budget tracker, not an exact billing record. The evaluation harness reports the same estimate, so it should be read as an order-of-magnitude figure.
 
 ---
 
@@ -134,7 +138,24 @@ The SPA is pure HTML + CSS + JavaScript — no build step, no bundler, no framew
 
 ---
 
-## 10. What Would Change in a Real Production System
+## 10. Evaluation Methodology
+
+### Why deterministic proxy metrics instead of RAGAS?
+The report must be reproducible without spending money or depending on a judge model's mood. The harness therefore computes:
+- **Retrieval**: Hit Rate@K, Recall@K, MRR over a deterministic pseudo-relevance rule (source document + ≥60% coverage of the reference answer's content words).
+- **Answer**: Faithfulness (answer tokens present in retrieved context), token-F1 correctness, citation accuracy, abstention accuracy.
+
+RAGAS-style LLM judging is expensive, non-deterministic and needs per-question labels for context precision. It is included only as an **optional cross-check** (`--no-judge` disables it): ten answered questions are scored by Groq for faithfulness/correctness, and the report exposes both numbers plus the agreement rate. Where proxy and judge disagree, the per-question table makes the disagreement visible instead of hiding it.
+
+### Why two chunking configurations?
+`500/80` is the runtime default; `800/100` is evaluated as the comparison arm. Both runs use isolated SQLite databases, upload directories and Qdrant collections (`rag_eval_*`), so measurements never contaminate the working dataset. The harness also uploads all five sample documents itself, which removes the earlier failure mode where the evaluation ran against a single-document collection.
+
+### Known limitations
+Small corpus, single run per configuration, token-overlap proxies, and no per-chunk human relevance labels. These are stated in `EVAL.md` next to the numbers rather than omitted.
+
+---
+
+## 11. What Would Change in a Real Production System
 
 | Current choice | Production upgrade | Reason |
 |---------------|-------------------|--------|
@@ -143,4 +164,4 @@ The SPA is pure HTML + CSS + JavaScript — no build step, no bundler, no framew
 | In-process rate limiter | Redis + `limits` | Shared state across multiple app replicas |
 | HS256 JWT | RS256 with JWKS | Asymmetric keys; no secret to share across services |
 | Token-count latency estimate | Actual billing API | Exact cost tracking |
-| Tesseract OCR | Azure Document Intelligence | Higher accuracy on scanned PDFs |
+| No OCR (text-layer PDFs only) | Azure Document Intelligence | Higher accuracy on scanned PDFs |

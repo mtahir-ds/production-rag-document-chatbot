@@ -39,7 +39,7 @@ This document records all significant uses of AI assistance during the developme
 ### M2 — Document Ingestion Pipeline
 
 **What was AI-assisted:**
-- PyMuPDF text extraction with Tesseract OCR fallback logic
+- PyMuPDF text-layer extraction with explicit, honest rejection of image-only PDFs (OCR deliberately deferred)
 - `python-docx` and `python-pptx` extractors
 - `tiktoken`-based token-aware chunking with metadata preservation
 - SHA-256 duplicate detection pattern
@@ -60,7 +60,7 @@ This document records all significant uses of AI assistance during the developme
 - Output guardrail: hallucinated citation stripping logic
 - Input guardrail: injection and jailbreak pattern library
 - Off-topic classifier heuristics
-- Full pytest suite (14 tests) covering health, ingestion, RAG, guardrails, rate limiting
+- Full pytest suite covering health, ingestion, RAG, guardrails, rate limiting, and the Groq provider's JSON contract
 
 **What was human-directed:**
 - Similarity threshold choice (0.35)
@@ -110,12 +110,11 @@ This document records all significant uses of AI assistance during the developme
 ### M6 — Evaluation
 
 **What was AI-assisted:**
-- RAGAS-style proxy metric implementations (faithfulness, relevancy, precision, recall)
-- Evaluation runner with retry logic and per-question scoring
-- EVAL.md report writer
+- Initial RAGAS-style proxy metric implementations and an evaluation runner
+- Later replaced (M8) by a reproducible harness that ingests the corpus itself and reports real numbers
 
 **What was human-directed:**
-- Decision to use token-overlap proxy metrics instead of LLM-judge to avoid API cost during evaluation
+- Decision to use token-overlap proxy metrics instead of a paid LLM judge as the primary signal
 
 ---
 
@@ -132,12 +131,45 @@ This document records all significant uses of AI assistance during the developme
 
 ---
 
+### M8 — Provider Migration, Corpus Expansion, and Honest Evaluation (OpenCode)
+
+**Context:** the first evaluation run produced all-zero metrics and a report that
+claimed every question was answered correctly. Investigation showed the report was
+wrong: only one document had been ingested and every generation call had failed.
+
+**What was AI-assisted:**
+- Groq generation provider (`openai/gpt-oss-120b`) behind the same
+  `generate_answer(question, chunks)` interface, selectable via `LLM_PROVIDER`
+- Rewrite of `evals/run_eval.py` into a reproducible harness: in-process app,
+  automatic ingestion of all five sample documents, isolated SQLite and Qdrant
+  collections, two chunking configurations, retrieval metrics (Hit Rate@K,
+  Recall@K, MRR), answer metrics (faithfulness, token-F1, citation accuracy,
+  abstention accuracy), an optional Groq LLM-judge cross-check, and a generated
+  `EVAL.md` that lists failures instead of hiding them
+- Expansion of the sample corpus with additional realistic sections (HR leave
+  administration and exit process, onboarding 30-60-90 plan, remote-work
+  communication/offboarding/ergonomics, security acceptable-use/vendor/backup,
+  travel international/card/mileage) so retrieval has realistic distractor text
+- `notebooks/rag_pipeline_testing.ipynb` end-to-end smoke notebook
+- Documentation sync: README/DESIGN/.env.example/docker-compose now describe Groq
+  as the default generation provider and no longer claim OCR support
+
+**What was human-directed:**
+- Switching generation from Gemini to Groq after repeated model-availability errors
+- Keeping Gemini as the embedding provider so existing vectors stay valid
+- Requirement that every metric in `EVAL.md` come from an executed run, and that
+  the false "all questions answered correctly" claim be removed
+- Requirement that the evaluation be reproducible with a single command
+
+---
+
 ## AI Tools Used
 
 | Tool | Version / Model | Use |
 |------|----------------|-----|
 | Antigravity (Google DeepMind) | Claude Sonnet (Thinking) | Primary development agent — code generation, testing, documentation |
 | Claude AI (Anthropic) | Claude 3.5 Sonnet | Corpus document generation and golden dataset creation (M4 only) |
+| OpenCode | DeepSeek V4.1 Flash (free) | M8: Groq provider migration, evaluation harness rewrite, corpus expansion, documentation sync |
 
 ---
 

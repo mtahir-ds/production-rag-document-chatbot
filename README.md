@@ -5,7 +5,8 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.136-009688?logo=fastapi)](https://fastapi.tiangolo.com)
 [![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python)](https://python.org)
 [![Qdrant](https://img.shields.io/badge/Qdrant-Vector_DB-DC143C)](https://qdrant.tech)
-[![Gemini](https://img.shields.io/badge/Google_Gemini-2.5_Flash-4285F4?logo=google)](https://ai.google.dev)
+[![Groq](https://img.shields.io/badge/Groq-gpt--oss--120b-F55036)](https://groq.com)
+[![Gemini](https://img.shields.io/badge/Google_Gemini-Embeddings-4285F4?logo=google)](https://ai.google.dev)
 
 ---
 
@@ -29,7 +30,7 @@ flowchart TD
     Chat --> Guard_in[Input Guardrails\nInjection · Off-topic]
     Guard_in --> Retrieve[Semantic Retrieval\nTop-K + Similarity Threshold]
     Retrieve --> VS
-    Retrieve --> Gen[Gemini Generation\ngemini-2.5-flash]
+    Retrieve --> Gen[Groq Generation\nopenai/gpt-oss-120b]
     Gen --> Guard_out[Output Guardrails\nCitation Verification]
     Guard_out --> Resp[ChatAskResponse\nwith Citations + Chunks]
 
@@ -46,7 +47,8 @@ flowchart TD
 pip install -r requirements.txt
 
 # 2. Configure environment
-cp .env.example .env   # then edit GEMINI_API_KEY (and QDRANT_* if using Cloud)
+cp .env.example .env    # Windows PowerShell: Copy-Item .env.example .env
+# then edit LLM_PROVIDER, GROQ_API_KEY, GEMINI_API_KEY (and QDRANT_* for Cloud)
 
 # 3. Start the server
 uvicorn app.main:app --reload
@@ -63,8 +65,10 @@ docker compose up --build
 ```
 
 Services:
-- `app` — FastAPI on port `8000`
-- `qdrant` — Qdrant vector DB on port `6333` (local mode only)
+- `app` — FastAPI on port `8000`. By default it uses embedded Qdrant storage
+  (`QDRANT_MODE=local`) persisted in the `rag_qdrant` volume.
+- Set `QDRANT_MODE=cloud` plus `QDRANT_URL`/`QDRANT_API_KEY` to use Qdrant Cloud
+  instead of the embedded store.
 
 ---
 
@@ -90,8 +94,11 @@ Services:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `GEMINI_API_KEY` | *(required)* | Google Gemini API key |
-| `GEMINI_LLM_MODEL` | `gemini-2.5-flash` | LLM for generation |
+| `LLM_PROVIDER` | `groq` | `groq` or `gemini` |
+| `GROQ_API_KEY` | *(required when provider=groq)* | Groq API key for generation |
+| `GROQ_MODEL` | `openai/gpt-oss-120b` | Groq chat model for generation |
+| `GEMINI_API_KEY` | *(required)* | Google Gemini API key (embeddings) |
+| `GEMINI_LLM_MODEL` | `gemini-2.0-flash` | Gemini model when `LLM_PROVIDER=gemini` |
 | `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding model |
 | `QDRANT_MODE` | `local` | `local` or `cloud` |
 | `QDRANT_PATH` | `./qdrant_storage` | Local Qdrant storage path |
@@ -114,7 +121,7 @@ Services:
 
 | Extension | Parser |
 |-----------|--------|
-| `.pdf` | PyMuPDF (text + OCR fallback) |
+| `.pdf` | PyMuPDF (text layer only — scanned PDFs are rejected with `400`; OCR is a documented limitation) |
 | `.docx` | python-docx |
 | `.pptx` | python-pptx |
 | `.txt` | UTF-8 / Latin-1 |
@@ -122,15 +129,31 @@ Services:
 
 ---
 
+## Testing
+
+```bash
+python -m pytest -q          # 19 tests, no external API calls (fake embeddings/LLM)
+python -m pytest -q --timeout=120   # same, with per-test timeout (pytest-timeout)
+```
+
+The suite covers health checks, multi-format extraction and chunking, duplicate
+detection, retrieval/grounding with fake services, guardrails, and rate limiting.
+It never calls Gemini, Groq, or Qdrant Cloud.
+
+---
+
 ## Running the Evaluation
 
 ```bash
-# 1. Make sure server is running (see Quickstart)
-# 2. Upload all sample docs via the UI or API
-# 3. Run:
+# No manually started server or manual uploads required:
 python evals/run_eval.py
 # Outputs: evals/eval_results.json + EVAL.md
 ```
+
+The harness starts the real application in-process, ingests all five `sample_docs/`
+documents into an isolated Qdrant collection, runs all 36 golden questions for both
+chunking configurations (500/80 and 800/100), and writes the report. Use
+`--limit 4 --no-judge` for a fast smoke run.
 
 See [EVAL.md](EVAL.md) for the latest evaluation results.
 
@@ -145,7 +168,7 @@ See [EVAL.md](EVAL.md) for the latest evaluation results.
 │   ├── schemas.py               # Request/response models
 │   ├── dependencies.py          # Dependency injection
 │   ├── guardrails.py            # Input + output guardrails
-│   ├── generation.py            # Gemini LLM generation
+│   ├── generation.py            # Gemini LLM generation (fallback provider)
 │   ├── retrieval.py             # Semantic retrieval
 │   ├── ingestion/               # Text extractors
 │   ├── routes/
@@ -157,6 +180,7 @@ See [EVAL.md](EVAL.md) for the latest evaluation results.
 │       ├── auth_service.py      # JWT + bcrypt
 │       ├── database.py          # SQLite manager
 │       ├── embeddings.py        # Gemini embeddings
+│       ├── groq_service.py      # Groq LLM generation (default provider)
 │       ├── ingestion_service.py # Upload orchestration
 │       ├── rag_service.py       # RAG orchestration + telemetry
 │       └── vector_store.py      # Qdrant wrapper
@@ -166,13 +190,15 @@ See [EVAL.md](EVAL.md) for the latest evaluation results.
 │   └── app.js                   # API client + UI logic
 ├── evals/
 │   ├── golden_qa_dataset.json   # 36-question golden set
-│   └── run_eval.py              # RAGAS-style evaluator
+│   └── run_eval.py              # Reproducible evaluation harness
 ├── sample_docs/                 # Sample corporate documents
-├── tests/                       # Pytest test suite
+├── scripts/                     # Deterministic sample-corpus generators
+├── tests/                       # Pytest test suite (19 offline tests)
 ├── notebooks/                   # RAG pipeline testing notebook
 ├── DESIGN.md                    # Technical design decisions
-├── EVAL.md                      # Evaluation results
+├── EVAL.md                      # Generated evaluation report
 ├── AI_USAGE.md                  # AI assistance log
+├── DEMO_SCRIPT.md               # 4-minute demo shot list
 └── docker-compose.yml           # Docker deployment
 ```
 
@@ -195,4 +221,4 @@ See [EVAL.md](EVAL.md) for the latest evaluation results.
 
 ## License
 
-MIT © 2024 TechNova AI
+MIT © 2026 TechNova AI
