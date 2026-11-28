@@ -681,10 +681,34 @@ def compare(configs: dict[str, dict]) -> dict:
     }
 
 
+def _pick_winner(summaries: list[dict], comparison: dict) -> dict:
+    """Pick the better configuration lexicographically on quality metrics."""
+    if len(summaries) < 2 or not comparison:
+        return summaries[0]
+    by_label = {summary["config"]: summary for summary in summaries}
+    base = by_label.get(comparison["baseline"])
+    candidate = by_label.get(comparison["candidate"])
+    if base is None or candidate is None:
+        return summaries[0]
+    for group, key in (
+        ("retrieval", "mrr"),
+        ("retrieval", "hit_rate_at_k"),
+        ("answer", "answer_correctness"),
+        ("answer", "answered_rate"),
+    ):
+        before = base[group][key]
+        after = candidate[group][key]
+        if after > before:
+            return candidate
+        if before > after:
+            return base
+    return base
+
+
 def write_eval_md(data: dict) -> None:
     summaries = [cfg["summary"] for cfg in data["configs"].values()]
-    primary = summaries[0]
     comparison = data.get("comparison") or {}
+    primary = _pick_winner(summaries, comparison)
 
     def fmt(value: float | None) -> str:
         return "—" if value is None else f"{value:.4f}"
@@ -831,6 +855,32 @@ def write_eval_md(data: dict) -> None:
             "",
         ]
 
+        by_label = {summary["config"]: summary for summary in summaries}
+        base = by_label.get(comparison["baseline"], summaries[0])
+        candidate = by_label.get(comparison["candidate"], summaries[-1])
+        other = base if primary["config"] == candidate["config"] else candidate
+        lines += [
+            f"**Selected configuration: Config {primary['config']} "
+            f"(`{primary['chunk_size_tokens']}/{primary['chunk_overlap_tokens']}`).** "
+            "Selection is lexicographic on MRR, then Hit Rate@K, then answer",
+            "correctness, then answered rate. The winner's scores are",
+            f"MRR {primary['retrieval']['mrr']:.4f} vs {other['retrieval']['mrr']:.4f},",
+            f"Hit Rate@K {primary['retrieval']['hit_rate_at_k']:.4f} vs "
+            f"{other['retrieval']['hit_rate_at_k']:.4f},",
+            f"answer correctness {primary['answer']['answer_correctness']:.4f} vs "
+            f"{other['answer']['answer_correctness']:.4f}, and",
+            f"answered rate {primary['answer']['answered_rate']:.4f} vs "
+            f"{other['answer']['answered_rate']:.4f}; citation and abstention accuracy",
+            "are in the table above. Latency is not used for selection because a single",
+            "stalled request inflates the mean and the median difference is small",
+            "relative to network variance on a five-document corpus.",
+            f"`CHUNK_SIZE_TOKENS={primary['chunk_size_tokens']}` and "
+            f"`CHUNK_OVERLAP_TOKENS={primary['chunk_overlap_tokens']}` are therefore the",
+            f"shipped defaults; `{other['chunk_size_tokens']}/{other['chunk_overlap_tokens']}`",
+            "remains the evaluated comparison arm.",
+            "",
+        ]
+
     judge = primary["judge"]
     lines += [
         "## LLM-judge validation",
@@ -864,7 +914,7 @@ def write_eval_md(data: dict) -> None:
 
     lines += [
         "",
-        "## Per-question results (Config A)",
+        f"## Per-question results (Config {primary['config']})",
         "",
         "| ID | Source | Answered | Hit@K | MRR | Correctness | Faithfulness | Citations | Latency |",
         "|----|--------|----------|-------|-----|-------------|--------------|-----------|---------|",
@@ -881,7 +931,7 @@ def write_eval_md(data: dict) -> None:
 
     lines += [
         "",
-        "## Unanswerable questions (Config A)",
+        f"## Unanswerable questions (Config {primary['config']})",
         "",
         "| ID | Question | Abstained | Answer (short) |",
         "|----|----------|-----------|----------------|",

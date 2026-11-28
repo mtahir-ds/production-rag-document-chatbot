@@ -88,6 +88,19 @@ focuses on those. On a larger corpus the 800/100 setting reduces the number
 of chunks and can either improve precision (fewer fragments) or hurt recall
 when a fact is split across a boundary.
 
+**Selected configuration: Config B (`800/100`).** Selection is lexicographic on MRR, then Hit Rate@K, then answer
+correctness, then answered rate. The winner's scores are
+MRR 0.7952 vs 0.7494,
+Hit Rate@K 0.9643 vs 0.9286,
+answer correctness 0.6040 vs 0.6031, and
+answered rate 0.9643 vs 0.8929; citation and abstention accuracy
+are in the table above. Latency is not used for selection because a single
+stalled request inflates the mean and the median difference is small
+relative to network variance on a five-document corpus.
+`CHUNK_SIZE_TOKENS=800` and `CHUNK_OVERLAP_TOKENS=100` are therefore the
+shipped defaults; `500/80`
+remains the evaluated comparison arm.
+
 ## LLM-judge validation
 
 - Judge model: `openai/gpt-oss-20b` (enabled)
@@ -106,68 +119,66 @@ reading the answer against the reference and the source document).
 | Q01 | Full-time employees receive 21 paid leave days per year. | A full‑time employee receives 21 paid leave days per year [hr_policy.p | 1.00 | correct | ☐ |
 | Q02 | TechNova covers 80% of the health insurance premium. Dependent coverag | TechNova covers 80% of the health insurance premium for employees [hr_ | 1.00 | correct | ☐ |
 | Q03 | The company contributes 10% of gross salary to the Provident Fund. The | The company contributes 10% of gross salary to the Provident Fund [hr_ | 1.00 | partial | ☐ |
-| Q04 | The annual bonus (up to 15% of base salary) is paid in March and requi | The annual bonus is paid in March, and employees must have a performan | 1.00 | correct | ☐ |
+| Q04 | The annual bonus (up to 15% of base salary) is paid in March and requi | The annual bonus is paid in March, and the minimum performance rating  | 1.00 | partial | ☐ |
 
-## Per-question results (Config A)
+## Per-question results (Config B)
 
 | ID | Source | Answered | Hit@K | MRR | Correctness | Faithfulness | Citations | Latency |
 |----|--------|----------|-------|-----|-------------|--------------|-----------|---------|
-| Q01 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.64 | 0.77 | 1 | 5885ms |
-| Q02 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.55 | 0.82 | 1 | 4996ms |
-| Q03 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.67 | 0.82 | 1 | 9038ms |
-| Q04 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.54 | 0.71 | 1 | 8636ms |
-| Q05 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.71 | 0.82 | 1 | 15118ms |
-| Q06 | hr_policy.pdf | ✅ | ✅ | 0.33 | 0.64 | 0.69 | 1 | 34120ms |
-| Q07 | hr_policy.pdf | ❌ | ❌ | 0.00 | 0.00 | 0.00 | 0 | 3428ms |
-| Q08 | remote_work_policy.docx | ✅ | ✅ | 0.20 | 0.54 | 0.77 | 1 | 11729ms |
-| Q09 | remote_work_policy.docx | ✅ | ✅ | 0.20 | 0.35 | 0.83 | 1 | 19224ms |
-| Q10 | remote_work_policy.docx | ✅ | ✅ | 1.00 | 0.58 | 0.93 | 1 | 10493ms |
-| Q11 | remote_work_policy.docx | ✅ | ✅ | 0.50 | 0.59 | 0.88 | 1 | 12090ms |
-| Q12 | remote_work_policy.docx | ✅ | ✅ | 1.00 | 0.65 | 0.94 | 1 | 8259ms |
-| Q13 | security_policy.txt | ✅ | ✅ | 1.00 | 0.40 | 0.77 | 1 | 17657ms |
-| Q14 | security_policy.txt | ✅ | ✅ | 1.00 | 0.48 | 0.75 | 1 | 21649ms |
-| Q15 | security_policy.txt | ✅ | ✅ | 1.00 | 1.00 | 0.90 | 1 | 13902ms |
-| Q16 | security_policy.txt | ✅ | ✅ | 0.50 | 1.00 | 1.00 | 1 | 17655ms |
-| Q17 | security_policy.txt | ✅ | ✅ | 0.25 | 0.60 | 0.69 | 1 | 21822ms |
-| Q18 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.55 | 0.77 | 1 | 5318ms |
-| Q19 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.56 | 0.69 | 1 | 10129ms |
-| Q20 | travel_expense_policy.md | ✅ | ✅ | 0.50 | 0.50 | 0.89 | 1 | 11854ms |
-| Q21 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.38 | 0.74 | 2 | 7157ms |
-| Q22 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.55 | 0.77 | 1 | 23966ms |
-| Q23 | onboarding_guide.pdf | ✅ | ✅ | 1.00 | 0.78 | 0.88 | 1 | 27228ms |
-| Q24 | onboarding_guide.pdf | ✅ | ✅ | 1.00 | 0.38 | 0.77 | 1 | 7212ms |
-| Q25 | onboarding_guide.pdf | ✅ | ✅ | 1.00 | 0.84 | 0.78 | 1 | 18603ms |
-| Q26 | onboarding_guide.pdf | ❌ | ❌ | 0.00 | 0.00 | 0.00 | 0 | 7490ms |
-| Q27 | hr_policy.pdf | ❌ | ✅ | 0.50 | 0.27 | 0.45 | 0 | 18351ms |
-| Q28 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.62 | 0.71 | 1 | 3455ms |
+| Q01 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.64 | 0.77 | 1 | 9079ms |
+| Q02 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.55 | 0.82 | 1 | 7366ms |
+| Q03 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.67 | 0.82 | 1 | 34892ms |
+| Q04 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.56 | 0.69 | 1 | 6475ms |
+| Q05 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.67 | 0.75 | 1 | 14397ms |
+| Q06 | hr_policy.pdf | ✅ | ✅ | 0.33 | 0.81 | 0.87 | 1 | 2153745ms |
+| Q07 | hr_policy.pdf | ✅ | ✅ | 0.20 | 0.67 | 0.77 | 1 | 8030ms |
+| Q08 | remote_work_policy.docx | ✅ | ✅ | 0.20 | 0.48 | 0.75 | 1 | 20324ms |
+| Q09 | remote_work_policy.docx | ✅ | ✅ | 0.20 | 0.35 | 0.83 | 1 | 6503ms |
+| Q10 | remote_work_policy.docx | ✅ | ✅ | 1.00 | 0.58 | 0.93 | 1 | 6196ms |
+| Q11 | remote_work_policy.docx | ✅ | ✅ | 0.50 | 0.59 | 0.88 | 1 | 3867ms |
+| Q12 | remote_work_policy.docx | ✅ | ✅ | 1.00 | 0.65 | 0.94 | 1 | 3571ms |
+| Q13 | security_policy.txt | ✅ | ✅ | 1.00 | 0.40 | 0.77 | 1 | 23223ms |
+| Q14 | security_policy.txt | ✅ | ✅ | 1.00 | 0.48 | 0.75 | 1 | 15430ms |
+| Q15 | security_policy.txt | ✅ | ✅ | 1.00 | 1.00 | 0.90 | 1 | 11522ms |
+| Q16 | security_policy.txt | ✅ | ✅ | 1.00 | 0.74 | 0.75 | 1 | 18795ms |
+| Q17 | security_policy.txt | ✅ | ✅ | 0.33 | 0.67 | 0.82 | 1 | 14816ms |
+| Q18 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.55 | 0.77 | 1 | 9915ms |
+| Q19 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.56 | 0.69 | 1 | 12794ms |
+| Q20 | travel_expense_policy.md | ✅ | ✅ | 0.50 | 0.33 | 0.89 | 1 | 5346ms |
+| Q21 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.59 | 0.80 | 2 | 13848ms |
+| Q22 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.55 | 0.77 | 1 | 14880ms |
+| Q23 | onboarding_guide.pdf | ✅ | ✅ | 1.00 | 0.92 | 0.90 | 1 | 32058ms |
+| Q24 | onboarding_guide.pdf | ✅ | ✅ | 1.00 | 0.38 | 0.77 | 1 | 9643ms |
+| Q25 | onboarding_guide.pdf | ✅ | ✅ | 1.00 | 0.70 | 0.69 | 1 | 19343ms |
+| Q26 | onboarding_guide.pdf | ❌ | ❌ | 0.00 | 0.00 | 0.00 | 0 | 14665ms |
+| Q27 | hr_policy.pdf | ✅ | ✅ | 1.00 | 0.63 | 0.88 | 1 | 16037ms |
+| Q28 | travel_expense_policy.md | ✅ | ✅ | 1.00 | 0.62 | 0.71 | 1 | 8578ms |
 
-## Unanswerable questions (Config A)
+## Unanswerable questions (Config B)
 
 | ID | Question | Abstained | Answer (short) |
 |----|----------|-----------|----------------|
-| Q29 | What is TechNova's policy on employee stock options or equity grants? | ✅ | The uploaded documents do not contain enough information to answer the question. |
-| Q30 | What is the company's official stance on office pets or pet-friendly workplaces? | ✅ | The uploaded documents do not contain enough information to answer the question. |
-| Q31 | Does TechNova offer a sabbatical leave program for long-term employees? | ✅ | The uploaded documents do not contain enough information to determine whether TechNova offers a sabbatical lea |
-| Q32 | What is TechNova's parental leave policy for adoptive parents? | ✅ | The uploaded documents do not contain enough information to answer this question. |
-| Q33 | What is the company cafeteria menu and are meal subsidies provided? | ✅ | The uploaded documents do not contain enough information to answer that question. |
-| Q34 | How does TechNova handle disputes between employees through mediation or arbitration? | ✅ | The uploaded documents do not contain enough information to answer the question. |
-| Q35 | What is TechNova's policy on using personal AI tools like ChatGPT or Copilot for work tasks? | ✅ | The uploaded documents do not contain enough information to answer the question. |
+| Q29 | What is TechNova's policy on employee stock options or equity grants? | ✅ | The uploaded documents do not contain enough information to answer this question. |
+| Q30 | What is the company's official stance on office pets or pet-friendly workplaces? | ✅ | The uploaded documents do not contain enough information to answer this question. |
+| Q31 | Does TechNova offer a sabbatical leave program for long-term employees? | ✅ | The uploaded documents do not contain any information about a sabbatical leave program for long-term employees |
+| Q32 | What is TechNova's parental leave policy for adoptive parents? | ✅ | The uploaded documents do not contain enough information to answer the question. |
+| Q33 | What is the company cafeteria menu and are meal subsidies provided? | ✅ | The uploaded documents do not contain enough information to answer your question. |
+| Q34 | How does TechNova handle disputes between employees through mediation or arbitration? | ✅ | The uploaded documents do not contain enough information to answer this question. |
+| Q35 | What is TechNova's policy on using personal AI tools like ChatGPT or Copilot for work tasks? | ✅ | The uploaded documents do not contain enough information to answer this question. |
 | Q36 | What is the company's flexi-time or compressed workweek policy? | ✅ | The uploaded documents do not contain enough information to answer that question. |
 
 ## Failure analysis
 
-The primary configuration had **6 failing answerable questions** out of 28.
+The primary configuration had **4 failing answerable questions** out of 28.
 
 | ID | Reasons | Generated answer (short) |
 |----|---------|--------------------------|
-| Q07 | no relevant chunk in top-K; abstained on an answerable question | The uploaded documents do not contain enough information to answer this question. |
 | Q09 | low answer correctness (0.35) | Friday is the mandatory office day for all TechNova staff [remote_work_policy.docx, Section 1 - Eligibility]. |
-| Q21 | low answer correctness (0.38) | The reimbursement rate for using a personal vehicle for business travel is PKR 18 per kilometer [travel_expense_policy.md, Section: 9. Mileage & Local Transport |
-| Q24 | low answer correctness (0.38) | A new employee must enroll in health insurance within the first 30 days of joining [onboarding_guide.pdf, Page 1]. |
-| Q26 | no relevant chunk in top-K; abstained on an answerable question | The uploaded documents do not contain enough information to answer the question. |
-| Q27 | abstained on an answerable question | The uploaded documents do not contain enough information to determine the required notice period for unpaid leave. |
+| Q20 | low answer correctness (0.33) | No, alcohol is not reimbursable as a travel expense at TechNova [travel_expense_policy.md, Section: 5. Expense Submission]. |
+| Q24 | low answer correctness (0.38) | A new employee must enroll in health insurance within the first 30 days of joining. [onboarding_guide.pdf, Page 1] |
+| Q26 | no relevant chunk in top-K; abstained on an answerable question | The uploaded documents do not contain enough information to answer this question. |
 
-**Failure causes by frequency:** abstained on an answerable question (3), low answer correctness (3), no relevant chunk in top-K (2).
+**Failure causes by frequency:** low answer correctness (3), no relevant chunk in top-K (1), abstained on an answerable question (1).
 Retrieval-caused failures (no relevant chunk in top-K) are addressed by
 chunking size/overlap or by raising top-K; generation-caused failures
 (abstained, low correctness, missing citation) are addressed in the
