@@ -84,6 +84,11 @@ class Settings(BaseSettings):
         """Return the maximum upload size in bytes."""
         return self.max_file_size_mb * 1024 * 1024
 
+    @property
+    def generation_model(self) -> str:
+        """Return the model name of the active generation provider."""
+        return self.groq_model if self.llm_provider == "groq" else self.gemini_llm_model
+
     def ensure_directories(self) -> None:
         """Create required local storage directories if they do not exist."""
         Path(self.sqlite_db_path).parent.mkdir(parents=True, exist_ok=True)
