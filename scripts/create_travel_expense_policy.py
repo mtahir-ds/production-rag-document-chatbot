@@ -40,6 +40,29 @@ content = """# TechNova Solutions — Travel & Expense Policy
 - Taxis/ride-hailing: Reimbursable with receipt.
 - Personal vehicle: PKR 18 per kilometer.
 - Rental car: Requires manager pre-approval; compact class only.
+
+## 7. International Travel
+- Passports must be valid for at least **6 months** beyond the return date before tickets are issued.
+- Visa fees and mandatory travel insurance are reimbursable with receipts; insurance must be booked through Concur.
+- Where meals are included in the fare or event, the meal portion of the per diem is reduced by **25%**.
+- Foreign currency expenses on a personal card are reimbursed at the bank conversion rate on the transaction date.
+- Personal weekend extensions are permitted but all costs for the extension are the employee's responsibility.
+- Travellers must check the current government travel advisory before booking; travel to advisory "red" regions requires CEO approval.
+
+## 8. Corporate Card & Reconciliation
+- Corporate cards are issued to managers and to employees who travel more than 6 times per year.
+- The card may be used only for approved business expenses and never for personal purchases.
+- Statements must be reconciled in Concur within **7 business days** of returning from travel.
+- Any accidental personal charge must be repaid within **5 business days** and disclosed to Finance.
+- A lost or stolen card must be reported to the card provider and Finance within **24 hours**.
+- Repeated late reconciliation or misuse may result in the card being suspended.
+
+## 9. Mileage & Local Transport
+- Personal vehicle mileage is reimbursed at **PKR 18 per kilometer** for approved business travel; daily commuting to the regular office is not reimbursable.
+- Ride-hailing and taxi receipts are required for any single journey above **PKR 1,000**.
+- Airport transfers use a standard sedan; luxury vehicles are not reimbursable.
+- Parking is reimbursable with a receipt up to **PKR 500 per day** while on approved business travel.
+- Motorway tolls and bridge fees are reimbursable with receipts.
 """
 
 with open(OUT_PATH, "w", encoding="utf-8") as f:

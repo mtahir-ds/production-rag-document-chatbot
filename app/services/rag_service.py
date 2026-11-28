@@ -85,7 +85,7 @@ class RAGService:
                 retrieved_count=0,
                 retrieved_chunks=[],
                 latency_ms=round(total_ms, 2),
-                model_used=self.settings.gemini_llm_model,
+                model_used=self.settings.generation_model,
                 request_id=request_id,
             )
 
@@ -111,7 +111,7 @@ class RAGService:
                 retrieved_count=0,
                 retrieved_chunks=[],
                 latency_ms=round(total_ms, 2),
-                model_used=self.settings.gemini_llm_model,
+                model_used=self.settings.generation_model,
                 request_id=request_id,
             )
 
@@ -164,11 +164,11 @@ class RAGService:
                     retrieved_count=len(retrieval_res.all_chunks),
                     retrieved_chunks=retrieval_res.all_chunks,
                     latency_ms=round(total_ms, 2),
-                    model_used=self.settings.gemini_llm_model,
+                    model_used=self.settings.generation_model,
                     request_id=request_id,
                 )
 
-            # 6. Grounded generation via Gemini.
+            # 6. Grounded generation via the configured provider.
             gen_res = await self.generation.generate_answer(
                 question=check.cleaned_question,
                 chunks=retrieval_res.qualified_chunks,

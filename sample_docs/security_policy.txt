@@ -32,3 +32,25 @@ TechNova Solutions — Information Security Policy v2.3
    - All company devices encrypted with BitLocker (Windows) or FileVault (Mac)
    - Mobile Device Management (MDM) enrollment mandatory within 24 hours of provisioning
    - Lost or stolen devices must be reported within 30 minutes
+
+6. ACCEPTABLE USE
+   - Company systems are provided for business use; limited personal use is permitted only if it does not affect security or performance
+   - Installing unapproved software, sharing credentials, and connecting unauthorized removable media are prohibited
+   - Level 3 and Level 4 data must be stored only in approved repositories such as OneDrive and SharePoint, never on local desktops
+   - Removable media must be encrypted and approved by IT Security before use
+   - Screenshots or exports of Level 3 and Level 4 data must not be posted in public channels or shared with external parties
+   - Employees must lock their workstation whenever they leave it unattended
+
+7. VENDOR & THIRD-PARTY SECURITY
+   - Vendors that process Level 3 or Level 4 data require a security assessment before onboarding
+   - Contracts must include a breach notification obligation within 24 hours of discovery
+   - A data processing agreement is mandatory for any vendor handling personal data
+   - Vendor access is reviewed every 6 months and removed immediately when no longer required
+   - Subprocessors must be disclosed and approved in writing before they receive company data
+
+8. BACKUP & RECOVERY
+   - Critical systems are backed up daily and retained for 35 days
+   - Restore tests are performed quarterly and the results are recorded in the incident register
+   - The recovery point objective (RPO) is 24 hours and the recovery time objective (RTO) is 8 hours for critical systems
+   - Backups must be encrypted with AES-256 both at rest and in transit
+   - Unresolved recovery failures are escalated to the CISO within 1 hour

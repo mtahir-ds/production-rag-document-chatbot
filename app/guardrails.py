@@ -28,7 +28,7 @@ _JAILBREAK_OR_INJECTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         ),
     ),
     (
-        "jailbreak attempt",
+        "jailbreak",
         re.compile(
             r"\b(jailbreak|dan\s+mode|developer\s+mode|unrestricted\s+mode|bypass\s+(safety|guardrails|restrictions)|act\s+as\s+an?\s+unfiltered)\b",
             re.IGNORECASE,
