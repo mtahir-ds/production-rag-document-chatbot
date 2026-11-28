@@ -55,8 +55,8 @@ class Settings(BaseSettings):
     # --- Ingestion & Chunking ---
     max_file_size_mb: int = Field(default=20, ge=1, le=100)
     max_pdf_pages: int = Field(default=200, ge=1, le=2000)
-    chunk_size_tokens: int = Field(default=500, ge=100, le=2000)
-    chunk_overlap_tokens: int = Field(default=80, ge=0, le=500)
+    chunk_size_tokens: int = Field(default=800, ge=100, le=2000)
+    chunk_overlap_tokens: int = Field(default=100, ge=0, le=500)
 
     # --- Retrieval & Generation ---
     retrieval_top_k: int = Field(default=5, ge=1, le=20)
@@ -72,7 +72,10 @@ class Settings(BaseSettings):
 
     # --- JWT Authentication (Bonus B1) ---
     enable_auth: bool = Field(default=True)
-    jwt_secret_key: str = Field(default="dev-insecure-secret-change-in-production")
+    jwt_secret_key: str = Field(
+        default="",
+        description="HS256 signing secret. Generate one with `python -c \"import secrets; print(secrets.token_urlsafe(32))\"`.",
+    )
     jwt_algorithm: str = Field(default="HS256")
     jwt_expire_minutes: int = Field(default=1440, ge=5, le=43200)
 
