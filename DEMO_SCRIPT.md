@@ -1,10 +1,12 @@
 # DEMO_SCRIPT.md — Complete Project Walkthrough
 
-Status: **script prepared, video not recorded yet.** The brief requires all work,
-every implemented feature and every design decision to be shown, so this is a
-10–15 minute shot list rather than a four-minute teaser. Record it manually (OBS,
-Loom, or Windows Game Bar). Narrate only what is visible on screen; the status
-table at the end lists features that are deliberately *not* claimed.
+Status: **recorded as an automated captioned walkthrough** in
+[`demo/documind_walkthrough.mp4`](demo/documind_walkthrough.mp4) (6:52, no
+narration). The brief requires all work, every implemented feature and every
+design decision to be shown, so this document remains a 10–15 minute shot list
+for a narrated re-recording. Record it manually (OBS, Loom, or Windows Game Bar).
+Narrate only what is visible on screen; the status table at the end lists
+features that are deliberately *not* claimed.
 
 ## Before recording
 
