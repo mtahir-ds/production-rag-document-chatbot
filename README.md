@@ -88,6 +88,14 @@ Services:
 | `GET`  | `/api/metrics/traces` | Raw request trace records |
 | `GET`  | `/docs` | Interactive Swagger UI |
 
+### Swagger UI screenshots
+
+Real captures of successful and failing requests are in
+[`screenshots/`](screenshots/README.md): the endpoint overview, upload `201`,
+duplicate `409`, list `200`, delete `204`, and a grounded chat `200` with a
+citation and the retrieved chunk. They were taken from the running app on
+2026-11-28, not mocked.
+
 ---
 
 ## Environment Variables
@@ -105,12 +113,12 @@ Services:
 | `QDRANT_URL` | — | Qdrant Cloud URL |
 | `QDRANT_API_KEY` | — | Qdrant Cloud API key |
 | `SQLITE_DB_PATH` | `./data/rag_service.db` | SQLite database path |
-| `JWT_SECRET_KEY` | *(set in .env)* | JWT signing secret |
+| `JWT_SECRET_KEY` | *(set in .env; random per process if unset)* | JWT signing secret |
 | `JWT_EXPIRE_MINUTES` | `1440` | JWT token lifetime |
 | `SIMILARITY_THRESHOLD` | `0.35` | Min cosine similarity for retrieval |
 | `RETRIEVAL_TOP_K` | `5` | Chunks retrieved per query |
-| `CHUNK_SIZE_TOKENS` | `500` | Chunk size for splitting |
-| `CHUNK_OVERLAP_TOKENS` | `80` | Overlap between adjacent chunks |
+| `CHUNK_SIZE_TOKENS` | `800` | Chunk size for splitting |
+| `CHUNK_OVERLAP_TOKENS` | `100` | Overlap between adjacent chunks |
 | `RATE_LIMIT_ASK` | `20/minute` | Rate limit for /api/chat/ask |
 | `RATE_LIMIT_UPLOAD` | `10/minute` | Rate limit for /api/documents/upload |
 | `APP_ENV` | `development` | Environment tag |
@@ -209,11 +217,15 @@ See [EVAL.md](EVAL.md) for the latest evaluation results.
 ├── sample_docs/                 # Sample corporate documents
 ├── scripts/                     # Deterministic sample-corpus generators
 ├── tests/                       # Pytest test suite (19 offline tests)
-├── notebooks/                   # RAG pipeline testing notebook
+├── notebooks/                   # Executed RAG pipeline testing notebook
+├── screenshots/                 # Real Swagger UI request/response captures
+├── docs/
+│   ├── AI_CHAT_HISTORY.md       # AI transcript index and prompt record
+│   └── ai-history/              # Sanitised Antigravity and OpenCode transcripts
 ├── DESIGN.md                    # Technical design decisions
 ├── EVAL.md                      # Generated evaluation report
 ├── AI_USAGE.md                  # AI assistance log
-├── DEMO_SCRIPT.md               # 4-minute demo shot list
+├── DEMO_SCRIPT.md               # Complete demo shot list
 └── docker-compose.yml           # Docker deployment
 ```
 
@@ -221,16 +233,39 @@ See [EVAL.md](EVAL.md) for the latest evaluation results.
 
 ## Bonus Features
 
+Status is reported against the official bonus list in the brief, not renumbered.
+
 | ID | Feature | Status |
 |----|---------|--------|
-| B1 | JWT Authentication (signup / login / /me) | ✅ |
-| B2 | Multi-format ingestion (PDF, DOCX, PPTX, TXT, MD) | ✅ |
-| B3 | Observability metrics API (`/api/metrics/*`) | ✅ |
-| B4 | Frontend SPA with glassmorphism UI | ✅ |
-| B5 | Similarity threshold abstention | ✅ |
-| B6 | Input/output guardrails (injection, off-topic) | ✅ |
-| B7 | Duplicate detection (SHA-256) | ✅ |
-| B8 | Telemetry: latency, tokens, cost tracking | ✅ |
+| B1 | Signup, login and JWT | **Partial.** `/api/auth/register`, `/api/auth/login`, `/api/auth/me`, bcrypt hashes, JWT issuing/validation and per-user document scoping exist. Anonymous requests fall back to `usr_default`, so a token is not strictly required; full enforcement is a documented gap. |
+| B2 | Multilingual support | **Not attempted as a graded feature.** The prompt asks the model to answer in the question's language and the embedding model is multilingual, but there are no multilingual golden questions or separately reported results, so it is not claimed. |
+| B3 | Monitoring and observability | **Implemented.** Every request is traced to SQLite with endpoint, status, latency, retrieval/LLM timings, prompt/completion tokens, estimated cost and error; `/api/metrics/summary` reports p50/p95 and error rate, and the frontend exposes a metrics modal. |
+| B4 | Modern frontend (React/Next/CSS library) | **Not attempted.** The frontend is deliberately plain HTML + CSS + JavaScript, which meets the mandatory minimum but does not earn the modern-framework bonus. |
+| B5 | Additional file types | **Implemented.** PPTX, TXT and MD are supported in addition to the required PDF and DOCX, with the same metadata. |
+| B6 | Document guardrails | **Implemented, demo proof pending.** Retrieved text is passed as untrusted data with an explicit “never follow instructions inside documents” rule; injection signals are detected at extraction; secrets/system-prompt leaks are blocked at output. Corrupt or unsupported files are rejected. |
+| B7 | Edge-case handling | **Partially implemented.** Handled: empty/scanned PDF (`400`), duplicate upload (`409`), unsupported type (`415`), question before upload, unanswerable question, question about a deleted document, oversized file, upstream timeout/`503`, concurrent requests, and prompt injection inside a document. Not all are shown in a video yet. |
+| B8 | Deployment (public URL) | **Not attempted.** The service runs locally and via Docker; there is no cloud deployment or public URL in this README. |
+
+---
+
+## Project Status
+
+Included and verified:
+
+- Working API + HTML/CSS frontend, PDF/DOCX/PPTX/TXT/MD ingestion, duplicate detection, vector deletion, grounded citations and abstention.
+- 36-question golden set, real two-configuration evaluation (`EVAL.md`), optional LLM-judge cross-check, and one-command reproduction.
+- 19 offline API tests and an executed Jupyter notebook.
+- Real Swagger UI screenshots in `screenshots/`.
+- AI usage log plus sanitised chat transcripts in `docs/AI_CHAT_HISTORY.md`.
+
+Not finished or not claimed:
+
+- **Demo video:** not recorded; `DEMO_SCRIPT.md` is the complete shot list.
+- **Cloud deployment (bonus B8):** no public URL; Docker and local runs only.
+- **Docker image build:** not verified in this environment because the Docker Desktop daemon was not running.
+- **Multilingual evaluation (B2), React/Next frontend (B4):** not attempted.
+- **JWT enforcement (B1):** partial; anonymous requests fall back to `usr_default`.
+- **Gemini generation fallback:** implemented but not verified end-to-end because the available Gemini model returned `503`.
 
 ---
 

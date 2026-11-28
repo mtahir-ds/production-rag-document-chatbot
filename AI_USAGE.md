@@ -16,6 +16,8 @@ This document records all significant uses of AI assistance during the developme
 | M5 — Frontend + Observability | Antigravity | Metrics API, JWT auth, SPA frontend (HTML/CSS/JS) |
 | M6 — Evaluation | Antigravity | RAGAS-style evaluation script, EVAL.md report |
 | M7 — Documentation | Antigravity | README.md, DESIGN.md, Dockerfile, docker-compose.yml |
+| M8 — Provider migration + eval harness | OpenCode (DeepSeek V4.1 Flash) | Groq generation service, corpus expansion, checkpoint/resume evaluation, cost tests |
+| M9 — Completed run + rubric audit | OpenCode (DeepSeek V4.1 Flash) | Full two-configuration run, provider-quota handling, rubric audit and documentation fixes |
 
 ---
 
@@ -202,6 +204,28 @@ only written at the very end, the completed configuration was discarded.
 | Antigravity (Google DeepMind) | Claude Sonnet (Thinking) | Primary development agent — code generation, testing, documentation |
 | Claude AI (Anthropic) | Claude 3.5 Sonnet | Corpus document generation and golden dataset creation (M4 only) |
 | OpenCode | DeepSeek V4.1 Flash (free) | M8–M9: Groq provider migration, evaluation harness rewrite, corpus expansion, completed evaluation run, documentation sync |
+
+---
+
+## Configuration, Prompts and Chat History
+
+The brief asks for the prompts, chat history, tools/models and configuration, not
+only a summary. These are recorded separately:
+
+- **Chat transcripts:** [`docs/AI_CHAT_HISTORY.md`](docs/AI_CHAT_HISTORY.md) indexes
+  the sanitised Antigravity transcript (M1–M7) and the OpenCode transcript
+  (M8–M9). The separate Claude AI session used to draft the corpus and golden set
+  was not exported; its committed outputs are in `sample_docs/` and
+  `evals/golden_qa_dataset.json`.
+- **Prompt record:** the transcripts contain the verbatim prompts; the same
+  document contains a milestone-by-milestone table of prompt categories.
+- **Configuration:** OpenCode ran on `opencode/deepseek-v4.1-flash-free` with a
+  Windows PowerShell shell and Python 3.13.6. Antigravity used Claude Sonnet
+  (Thinking). No API keys were pasted into prompts; runtime keys stayed in the
+  gitignored `.env`.
+- **Verification rule:** every claim in this log was checked with
+  `python -m pytest -q --timeout=120`, `python evals/run_eval.py`, or the executed
+  notebook. No metric or test result in this file is hand-written.
 
 ---
 
